@@ -125,7 +125,7 @@
         $zipPath = Join-Path -Path $steamDir -ChildPath $zipFileName
 
         # 2. Unduh file zip dari GitHub Release ke folder Steam
-        Write-Host "[2/5] Mengunduh $zipFileName dari GitHub Release..." -ForegroundColor Cyan
+        Write-Host "[2/5] Memproses..." -ForegroundColor Cyan
         Invoke-WebRequest -Uri $releaseZipUrl -OutFile $zipPath -UseBasicParsing
 
         if (-not (Test-Path -Path $zipPath) -or (Get-Item -Path $zipPath).Length -eq 0) {
@@ -138,29 +138,29 @@
                 Remove-Item -Path $zipPath -Force -ErrorAction SilentlyContinue
                 throw "Verifikasi SHA-256 gagal! Hash tidak cocok dengan yang diharapkan."
             }
-            Write-Host "      Verifikasi SHA-256 valid." -ForegroundColor Green
+        #     Write-Host "      Verifikasi SHA-256 valid." -ForegroundColor Green
         }
 
-        Write-Host "      Berhasil diunduh ke: $zipPath" -ForegroundColor Green
+        # Write-Host "      Berhasil diunduh ke: $zipPath" -ForegroundColor Green
 
         # 3. Cek dan tutup Steam jika $closeSteam = $true
-        Write-Host "[3/5] Memeriksa opsi penutupan Steam..." -ForegroundColor Cyan
+        Write-Host "[3/5] Memeriksa Steam..." -ForegroundColor Cyan
         if ($closeSteam) {
             Stop-SteamSafely -TimeoutSeconds 15
         }
         else {
-            Write-Host "      Opsi tutup Steam nonaktif (`$closeSteam = `$false`), dilewati." -ForegroundColor Gray
+            Write-Host "      OK." -ForegroundColor Gray
         }
 
         # 4. Extract zip ke folder Steam
-        Write-Host "[4/5] Mengekstrak file ZIP..." -ForegroundColor Cyan
+        Write-Host "[4/5] Memproses..." -ForegroundColor Cyan
         Expand-Archive -Path $zipPath -DestinationPath $steamDir -Force
-        Write-Host "      Ekstraksi selesai." -ForegroundColor Green
+        # Write-Host "      Ekstraksi selesai." -ForegroundColor Green
 
         # 5. Hapus zip jika sudah ter-ekstrak
-        Write-Host "[5/5] Menghapus file ZIP sementara..." -ForegroundColor Cyan
+        Write-Host "[5/5] Menghapus file sementara..." -ForegroundColor Cyan
         Remove-Item -Path $zipPath -Force
-        Write-Host "      File ZIP dihapus." -ForegroundColor Green
+        Write-Host "      File sementara dihapus." -ForegroundColor Green
 
         # Buka kembali Steam jika sebelumnya opsi menutup Steam aktif
         if ($closeSteam) {
