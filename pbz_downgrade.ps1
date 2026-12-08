@@ -158,9 +158,9 @@
         # Write-Host "      Ekstraksi selesai." -ForegroundColor Green
 
         # 5. Hapus zip jika sudah ter-ekstrak
-        Write-Host "[5/5] Menghapus file sementara..." -ForegroundColor Cyan
+        Write-Host "[5/5] Final clean up..." -ForegroundColor Cyan
         Remove-Item -Path $zipPath -Force
-        Write-Host "      File sementara dihapus." -ForegroundColor Green
+        #Write-Host "      File sementara dihapus." -ForegroundColor Green
 
         # Buka kembali Steam jika sebelumnya opsi menutup Steam aktif
         if ($closeSteam) {
