@@ -9,10 +9,18 @@
         # Abaikan jika tidak didukung pada runtime tertentu
     }
 
+    # ==========================================
+    # KONFIGURASI PER SCRIPT / VARIANT
+    # ==========================================
     $releaseZipUrl = "https://github.com/Xodernz/rsteam/releases/download/pbz/pbz-downgrade.zip"
     $zipFileName   = "pbz-downgrade.zip"
-    # Isi dengan hash SHA-256 (huruf besar/kecil bebas) jika ingin verifikasi ketat; kosongkan ("") jika tidak dipakai
+    # Isi dengan hash SHA-256 jika ingin verifikasi ketat; kosongkan ("") jika tidak dipakai
     $expectedSha256 = ""
+
+    # Atur ke $true untuk menutup Steam sebelum ekstrak lalu membukanya lagi setelah selesai
+    # Atur ke $false jika file config aman ditimpa tanpa menutup Steam
+    $closeSteam = $false
+    # ==========================================
 
     function Get-SteamPath {
         $regPaths = @(
@@ -28,7 +36,8 @@
                     $candidate = $props.$propName
                     if (-not [string]::IsNullOrWhiteSpace($candidate)) {
                         $normalized = $candidate.Replace("/", "\").TrimEnd("\")
-                        if (Test-Path -Path (Join-Path -Path $normalized -ChildPath "steam.exe")) {
+                        $steamExe = Join-Path -Path $normalized -ChildPath "steam.exe"
+                        if (Test-Path -Path $steamExe) {
                             return $normalized
                         }
                     }
@@ -77,8 +86,30 @@
         Write-Host "      Steam berhasil ditutup." -ForegroundColor Green
     }
 
+    function Start-SteamSafely {
+        param(
+            [Parameter(Mandatory = $true)]
+            [string]$SteamDir
+        )
+
+        $steamExe = Join-Path -Path $SteamDir -ChildPath "steam.exe"
+        if (-not (Test-Path -Path $steamExe)) {
+            Write-Host "      steam.exe tidak ditemukan di $SteamDir, gagal membuka otomatis." -ForegroundColor Yellow
+            return
+        }
+
+        $alreadyRunning = Get-Process -Name "steam" -ErrorAction SilentlyContinue
+        if ($alreadyRunning) {
+            Write-Host "      Steam sudah berjalan." -ForegroundColor Gray
+            return
+        }
+
+        Write-Host "      Membuka kembali Steam..." -ForegroundColor Cyan
+        Start-Process -FilePath $steamExe -WorkingDirectory $SteamDir | Out-Null
+        Write-Host "      Steam dijalankan." -ForegroundColor Green
+    }
+
     try {
-        # Validasi URL harus HTTPS agar tidak rentan modifikasi di jalur jaringan
         if ($releaseZipUrl -notmatch "^https://") {
             throw "URL unduhan wajib menggunakan protokol HTTPS."
         }
@@ -94,14 +125,13 @@
         $zipPath = Join-Path -Path $steamDir -ChildPath $zipFileName
 
         # 2. Unduh file zip dari GitHub Release ke folder Steam
-        Write-Host "[2/5] Memproses..." -ForegroundColor Cyan
+        Write-Host "[2/5] Mengunduh $zipFileName dari GitHub Release..." -ForegroundColor Cyan
         Invoke-WebRequest -Uri $releaseZipUrl -OutFile $zipPath -UseBasicParsing
 
         if (-not (Test-Path -Path $zipPath) -or (Get-Item -Path $zipPath).Length -eq 0) {
             throw "File ZIP gagal diunduh atau kosong."
         }
 
-        # Verifikasi SHA-256 jika diisi
         if (-not [string]::IsNullOrWhiteSpace($expectedSha256)) {
             $actualHash = (Get-FileHash -Path $zipPath -Algorithm SHA256).Hash
             if ($actualHash.ToLowerInvariant() -ne $expectedSha256.Trim().ToLowerInvariant()) {
@@ -113,24 +143,33 @@
 
         Write-Host "      Berhasil diunduh ke: $zipPath" -ForegroundColor Green
 
-        # 3. Cek dan tutup Steam sebelum menimpa file
-        Write-Host "[3/5] Memeriksa status proses Steam..." -ForegroundColor Cyan
-        Stop-SteamSafely -TimeoutSeconds 15
+        # 3. Cek dan tutup Steam jika $closeSteam = $true
+        Write-Host "[3/5] Memeriksa opsi penutupan Steam..." -ForegroundColor Cyan
+        if ($closeSteam) {
+            Stop-SteamSafely -TimeoutSeconds 15
+        }
+        else {
+            Write-Host "      Opsi tutup Steam nonaktif (`$closeSteam = `$false`), dilewati." -ForegroundColor Gray
+        }
 
         # 4. Extract zip ke folder Steam
-        Write-Host "[4/5] Memproses" -ForegroundColor Cyan
+        Write-Host "[4/5] Mengekstrak file ZIP..." -ForegroundColor Cyan
         Expand-Archive -Path $zipPath -DestinationPath $steamDir -Force
         Write-Host "      Ekstraksi selesai." -ForegroundColor Green
 
         # 5. Hapus zip jika sudah ter-ekstrak
-        Write-Host "[5/5] Membersihkan file cache..." -ForegroundColor Cyan
+        Write-Host "[5/5] Menghapus file ZIP sementara..." -ForegroundColor Cyan
         Remove-Item -Path $zipPath -Force
-        Write-Host "      File cache dihapus." -ForegroundColor Green
+        Write-Host "      File ZIP dihapus." -ForegroundColor Green
+
+        # Buka kembali Steam jika sebelumnya opsi menutup Steam aktif
+        if ($closeSteam) {
+            Start-SteamSafely -SteamDir $steamDir
+        }
 
         Write-Host "`nProses selesai dengan sukses!" -ForegroundColor Green
     }
     catch {
         Write-Host "`nTerjadi kesalahan: $($_.Exception.Message)" -ForegroundColor Red
-        # Jangan memanggil 'exit' agar jendela PowerShell pengguna tidak tertutup mendadak saat dijalankan via iex
     }
 }
